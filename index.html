@@ -1,0 +1,147 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Divakar's Omni-AI Stable 2026</title>
+    <style>
+        :root { --bg: #020617; --accent: #38bdf8; --text: #f8fafc; --mic-on: #ef4444; }
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; }
+        .app-container { width: 95%; max-width: 800px; height: 90vh; background: #1e293b; border-radius: 20px; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+        #chat { flex: 1; padding: 25px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; background: #0f172a; }
+        .m { padding: 12px 18px; border-radius: 15px; max-width: 85%; font-size: 0.95rem; line-height: 1.6; word-wrap: break-word; }
+        .u { align-self: flex-end; background: var(--accent); color: #000; font-weight: 600; }
+        .a { align-self: flex-start; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
+        .bar { padding: 20px; background: #0f172a; display: flex; gap: 10px; border-top: 1px solid rgba(255,255,255,0.1); }
+        input[type="text"] { flex: 1; background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 10px; color: white; outline: none; }
+        button { background: var(--accent); border: none; padding: 0 20px; border-radius: 10px; cursor: pointer; font-weight: bold; transition: 0.2s; display: flex; align-items: center; justify-content: center; }
+        button:hover { opacity: 0.8; }
+        #mic-btn { background: #334155; color: white; padding: 0 15px; }
+        #mic-btn.active { background: var(--mic-on); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        pre { background: #000; padding: 15px; border-radius: 10px; overflow-x: auto; border: 1px solid #334155; }
+        code { color: #7dd3fc; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div style="padding: 15px 25px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center;">
+        <h3 style="margin:0;">🚀 Omni-AI Pro <small style="color:var(--accent)">v2.5 VOICE</small></h3>
+        <button style="background:transparent; color:#ef4444; border:1px solid #ef4444; font-size:0.7rem; padding: 5px;" onclick="localStorage.clear(); location.reload();">RESET SESSION</button>
+    </div>
+    <div id="chat"></div>
+    <div class="bar">
+        <input type="file" id="f" hidden onchange="document.getElementById('q').placeholder='File Ready...'">
+        <button onclick="document.getElementById('f').click()">📎</button>
+        <button id="mic-btn" onclick="toggleMic()">🎤</button>
+        <input type="text" id="q" placeholder="Ask or speak..." onkeypress="if(event.key==='Enter') run()">
+        <button id="s" onclick="run()">SEND</button>
+    </div>
+</div>
+
+<script>
+    const box = document.getElementById('chat');
+    const input = document.getElementById('q');
+    const file = document.getElementById('f');
+    const btn = document.getElementById('s');
+    const micBtn = document.getElementById('mic-btn');
+
+    const KEY = "AIzaSyD6VSJJwx830DwmML692eP9XJ6ZSJOqi9Y";
+    const MODEL = "gemini-2.5-flash"; 
+    
+    let history = JSON.parse(localStorage.getItem('chat_history')) || [];
+
+    // --- VOICE PROCESSOR LOGIC ---
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isListening = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = 'en-US';
+
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            input.value = transcript;
+            run(); // Auto-send
+        };
+
+        recognition.onend = () => {
+            isListening = false;
+            micBtn.classList.remove('active');
+        };
+    }
+
+    function toggleMic() {
+        if (!recognition) return alert("Voice not supported on this browser.");
+        if (isListening) {
+            recognition.stop();
+        } else {
+            recognition.start();
+            isListening = true;
+            micBtn.classList.add('active');
+        }
+    }
+
+    window.onload = () => {
+        if(history.length === 0) {
+            add("System Online. Ready for Divakar's coding and business logic.", 'a');
+        } else {
+            history.forEach(m => add(m.parts[0].text, m.role === 'user' ? 'u' : 'a'));
+        }
+    };
+
+    async function run() {
+        const val = input.value.trim();
+        if (!val && !file.files[0]) return;
+
+        add(val || "Processing file...", 'u');
+        input.value = ""; btn.disabled = true;
+
+        let userParts = [{ text: val || "Analyze this." }];
+        if (file.files[0]) {
+            const b64 = await new Promise(r => {
+                const reader = new FileReader();
+                reader.onload = () => r(reader.result.split(',')[1]);
+                reader.readAsDataURL(file.files[0]);
+            });
+            userParts.push({ inline_data: { mime_type: file.files[0].type, data: b64 } });
+        }
+
+        try {
+            const url = `https://generativelanguage.googleapis.com/v1/models/${MODEL}:generateContent?key=${KEY}`;
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [...history, { role: "user", parts: userParts }]
+                })
+            });
+
+            const data = await res.json();
+            if (data.error) throw new Error(data.error.message);
+
+            const reply = data.candidates[0].content.parts[0].text;
+            add(reply, 'a');
+
+            history.push({ role: "user", parts: [{ text: val || "Voice input/file" }] });
+            history.push({ role: "model", parts: [{ text: reply }] });
+            localStorage.setItem('chat_history', JSON.stringify(history.slice(-10)));
+        } catch (e) {
+            add("⚠️ **Connection Error:** " + e.message, 'a');
+        } finally { btn.disabled = false; file.value = ""; input.placeholder = "Ask or speak..."; }
+    }
+
+    function add(t, c) {
+        const div = document.createElement('div');
+        div.className = `m ${c}`;
+        div.innerHTML = t.replace(/\n/g, '<br>').replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+    }
+</script>
+
+</body>
+</html>
